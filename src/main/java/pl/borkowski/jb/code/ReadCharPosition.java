@@ -33,12 +33,12 @@ public class ReadCharPosition {
         return positions;
     }
 
+    private static final VectorSpecies<Byte> species = ByteVector.SPECIES_PREFERRED;
 
     public static List<Integer> vectorBased(String text, byte ascii){
 
         var positions = new ArrayList<Integer>();
         var bytes = text.getBytes();
-        var species = ByteVector.SPECIES_PREFERRED;
 
         int i = 0;
         // Process full vectors
@@ -64,5 +64,71 @@ public class ReadCharPosition {
         return positions;
     }
 
+    public static List<Integer> vectorBasedNumberOfTrailingZeros(String text, byte ascii) {
+        var bytes = text.getBytes();
+        var positions = new ArrayList<Integer>();
 
+        int i = 0;
+        int loopBound = species.loopBound(bytes.length);
+
+        // Process full vectors
+        for (; i < loopBound; i += species.length()) {
+            var vec = ByteVector.fromArray(species, bytes, i);
+            var mask = vec.eq(ascii);
+
+            // Only process if there are matches
+            if (mask.anyTrue()) {
+                // Use toLong() to get bitmask for faster iteration
+                long bits = mask.toLong();
+                while (bits != 0) {
+                    int lane = Long.numberOfTrailingZeros(bits);
+                    positions.add(i + lane + 1);
+                    bits &= (bits - 1); // Clear the lowest set bit
+                }
+            }
+        }
+
+        // Handle remaining bytes
+        for (; i < bytes.length; i++) {
+            if (bytes[i] == ascii) {
+                positions.add(i + 1);
+            }
+        }
+
+        return positions;
+    }
+
+    public static List<Integer> vectorBasedOther(String text, byte target) {
+        byte[] bytes = text.getBytes();
+        var positions = new ArrayList<Integer>();
+
+        var targetVec = ByteVector.broadcast(species, target);
+
+        int i = 0;
+        int upperBound = species.loopBound(bytes.length);
+
+        // Main vectorized loop - no masking needed, always full vectors
+        for (; i < upperBound; i += species.length()) {
+            var vec = ByteVector.fromArray(species, bytes, i);
+            var mask = vec.eq(targetVec);
+
+            if (mask.anyTrue()) {
+                long bitMask = mask.toLong();
+                while (bitMask != 0) {
+                    int lane = Long.numberOfTrailingZeros(bitMask);
+                    positions.add(i + lane + 1);
+                    bitMask &= (bitMask - 1);
+                }
+            }
+        }
+
+        // Simple, fast tail handling - executes once at most
+        for (; i < bytes.length; i++) {
+            if (bytes[i] == target) {
+                positions.add(i + 1);
+            }
+        }
+
+        return positions;
+    }
 }

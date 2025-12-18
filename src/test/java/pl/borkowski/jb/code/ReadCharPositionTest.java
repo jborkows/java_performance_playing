@@ -14,15 +14,22 @@ public class ReadCharPositionTest {
 
     private static final byte TEST_CHAR = ';';
 
-    record TestData(String text, List<Integer> expectedPosition) {
+    record TestData(String name, String text, List<Integer> expectedPosition) {
     }
 
+    private static TestData nameAsText(String text, List<Integer> positions){
+        return new TestData(text,text, positions);
+    }
+
+    public static final String TEN = "1234567890";
     private static final List<TestData> testData = List.of(
-            new TestData("1;2;3;", List.of(2, 4, 6)),
-            new TestData("123", List.of()),
-            new TestData("1234567890".repeat(5) + ";" + "1234567890".repeat(6) + ";" + "1234567890".repeat(6),
+             nameAsText("1;2;3;", List.of(2, 4, 6)),
+             nameAsText("123", List.of()),
+             nameAsText(TEN.repeat(5) + ";" + TEN.repeat(6) + ";" + TEN.repeat(6),
                     List.of(10 * 5 + 1, 10 * 5 + 1 + 10 * 6 + 1)
-            )
+            ),
+            new TestData("large",TEN.repeat(5)+";"+ TEN.repeat(200)+";" + TEN,
+                    List.of(10*5+1, 10*5+1+200*10+1))
     );
 
     private record NamedFunction(String name,BiFunction<String,Byte, List<Integer>> function){}
@@ -30,7 +37,9 @@ public class ReadCharPositionTest {
     private static final List<NamedFunction> functions = List.of(
             new NamedFunction("loopBased",ReadCharPosition::loopBased),
             new NamedFunction("indexOf",ReadCharPosition::indexOfBased),
-            new NamedFunction("vectorBased",ReadCharPosition::vectorBased)
+            new NamedFunction("vectorBased",ReadCharPosition::vectorBased),
+            new NamedFunction("vectorBasedTrailingZeros",ReadCharPosition::vectorBasedNumberOfTrailingZeros),
+            new NamedFunction("vectorBasedOther",ReadCharPosition::vectorBasedOther)
     );
 
     record Pair<L,R>(L one, R two){}
@@ -42,7 +51,7 @@ public class ReadCharPositionTest {
     }
 
     private DynamicTest createTest(NamedFunction namedFunction, TestData testData) {
-        return dynamicTest("Searching " + testData.text + " for " + TEST_CHAR + " using " + namedFunction.name, ()->{
+        return dynamicTest("Searching " + testData.name + " for " + TEST_CHAR + " using " + namedFunction.name, ()->{
             var found = namedFunction.function.apply(testData.text,  TEST_CHAR);
             Assertions.assertIterableEquals(testData.expectedPosition, found);
         });
